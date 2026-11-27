@@ -598,7 +598,7 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
       <h3>This is just the beginning</h3>
       <p>Join 1,000 founding members to get your full 14-disease risk dashboard (launching Q3 2026), weekly prevention coaching, wearable sync, and doctor-ready PDF reports — free for 3 months.</p>
       <div class="cta-btns">
-        <button class="btn-cta-primary" onclick="window.location.href='https://predicare.ai/#waitlist'">Join Early Access →</button>
+        <button class="btn-cta-primary" onclick="window.location.href='/waitlist'">Join Early Access →</button>
         <button class="btn-cta-secondary" onclick="shareResults()">Share My Results</button>
       </div>
       <button class="btn-restart" onclick="restart()">↩ Take assessment again</button>
@@ -687,11 +687,33 @@ const questions = [
   }
 ];
 
+
+// ── Anonymous aggregate analytics (page view / start / completion) ──────────
+// Sends only an event type and a random one-time id to our own /api/laado-event relay.
+// No cookies, no storage, no answers, no identifiers. Skipped if the browser sends DNT or GPC.
+const track = (function(){
+  const off = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
+  const rid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : Array.from({length:32},()=>Math.floor(Math.random()*16).toString(16)).join('');
+  return function(type){
+    if (off) return;
+    try {
+      const body = JSON.stringify({ event_id: rid(), event_type: type });
+      if (navigator.sendBeacon && navigator.sendBeacon('/api/laado-event', new Blob([body], {type:'application/json'}))) return;
+      fetch('/api/laado-event', { method:'POST', headers:{'Content-Type':'application/json'}, body, keepalive:true }).catch(()=>{});
+    } catch(e) {}
+  };
+})();
+let _completionSent = false;
+track('page_view');
+
 let current = 0;
 let answers = {};
 let sliderVal = null;
 
 function startAssessment(){
+  track('start');
+  _completionSent = false;
   showScreen('screen-questions');
   renderQuestion(0);
   updateProgress();
@@ -704,10 +726,9 @@ function showScreen(id){
 }
 
 function updateProgress(){
-  const pct = Math.round((current / questions.length) * 100);
-  document.getElementById('progress-fill').style.width = pct + '%';
-  document.getElementById('progress-label').textContent =
-    `Step ${Math.min(current + 1, questions.length)} of ${questions.length}`;
+  const pct = Math.round((current/questions.length)*100);
+  document.getElementById('progress-fill').style.width = pct+'%';
+  document.getElementById('progress-label').textContent = `Step ${current} of ${questions.length}`;
 }
 
 function renderQuestion(idx){
@@ -800,7 +821,7 @@ function runAnalysis(){
       document.getElementById(id).classList.add('done');
     }, 600 + i*700);
   });
-  1800
+  setTimeout(()=>showResults(), 5000);
 }
 
 function calcRisks(){
@@ -876,6 +897,7 @@ function riskLabel(pct){ return pct < 30 ? 'Low Risk' : pct < 55 ? 'Moderate Ris
 function riskColor(pct){ return pct < 30 ? 'var(--green)' : pct < 55 ? 'var(--amber)' : 'var(--red)'; }
 
 function showResults(){
+  if (!_completionSent) { _completionSent = true; track('completion'); }
   const risks = calcRisks();
   const avg = Math.round(Object.values(risks).reduce((a,b)=>a+b)/5);
 
@@ -945,7 +967,7 @@ function closeShare(){
 }
 function doShare(platform){
   var url   = 'https://predicare.ai/assess';
-  var text = 'I checked my health risk on PrediCare AI — free 5-minute preventive health assessment:';
+  var text  = 'I just checked my health risk on PrediCare AI — India\'s first AI that predicts diabetes & heart disease before symptoms appear. Free 5-min assessment:';
   var title = 'My PrediCare AI Health Risk Results';
   var links = {
     whatsapp:  'https://wa.me/?text=' + encodeURIComponent(text + ' ' + url),
