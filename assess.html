@@ -460,7 +460,7 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
       </button>
       <div class="trust-row">
         <div class="trust-item"><span>🔒</span> Private & secure</div>
-        <div class="trust-item"><span>🩺</span> Clinically informed</div>
+        <div class="trust-item"><span>🩺</span> Based on published risk factors</div>
         <div class="trust-item"><span>🇮🇳</span> Built for India</div>
       </div>
     </div>
@@ -469,7 +469,7 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
       <div class="info-card">
         <div class="info-card-icon">🔮</div>
         <h4>Predict Before Symptoms</h4>
-        <p>Our AI identifies risk patterns 2–5 years before most conditions become clinically apparent.</p>
+        <p>Many lifestyle-related conditions develop silently for years. Knowing your risk factors early gives you time to act.</p>
       </div>
       <div class="info-card">
         <div class="info-card-icon">🛡️</div>
@@ -479,7 +479,7 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
       <div class="info-card">
         <div class="info-card-icon">📊</div>
         <h4>Evidence-Based Scoring</h4>
-        <p>Risk models benchmarked against leading clinical research datasets spanning 50M+ de-identified records from public health consortia across populations similar to yours.</p>
+        <p>Scores are calculated from established, published risk factors. This is an early-warning screener and has not been clinically validated.</p>
       </div>
       <div class="info-card">
         <div class="info-card-icon">🤝</div>
@@ -560,7 +560,7 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
           <ul class="how-ai-list">
             <li><strong>Diabetes risk</strong> — based on ICMR's Indian Diabetes Risk Score (IDRS), developed specifically for Indian bodies</li>
             <li><strong>Heart disease risk</strong> — based on Framingham Risk Score, validated across millions of patients</li>
-            <li><strong>Hypertension & metabolic risk</strong> — based on WHO and UK Biobank population studies</li>
+            <li><strong>Hypertension & metabolic risk</strong> — based on commonly used risk factors from published research</li>
           </ul>
         </div>
         <div class="how-ai-card">
@@ -585,12 +585,12 @@ input[type=range]:hover::-webkit-slider-thumb{transform:scale(1.2)}
       </div>
 
       <div class="how-ai-disclaimer">
-        <strong>Medical Disclaimer:</strong> PrediCare is an early-warning risk assessment tool, not a medical diagnostic device. Our risk scores indicate probability based on validated epidemiological research — not clinical diagnosis. A high risk score does not mean you have a disease. A low risk score does not mean you are disease-free. Always consult a qualified physician before making any health decisions. If you have symptoms, see a doctor immediately.
+        <strong>Medical Disclaimer:</strong> PrediCare is an early-warning risk assessment tool, not a medical diagnostic device. Our risk scores indicate probability based on risk factors from published epidemiological research — not clinical diagnosis. A high risk score does not mean you have a disease. A low risk score does not mean you are disease-free. Always consult a qualified physician before making any health decisions. If you have symptoms, see a doctor immediately.
       </div>
 
       <div class="how-ai-icmr">
         <span>📋</span>
-        <span>The Indian Diabetes Risk Score (IDRS) used by the Indian Council of Medical Research (ICMR) uses just <strong>4 questions</strong> to screen for diabetes risk. PrediCare uses 12 — covering more risk factors across more conditions. More questions = more accurate picture.</span>
+        <span>The Indian Diabetes Risk Score (IDRS) used by the Indian Council of Medical Research (ICMR) uses just <strong>4 questions</strong> to screen for diabetes risk. PrediCare asks 12 and covers more risk factors across more conditions — but it is an educational screener and has not been clinically validated the way IDRS has.</span>
       </div>
     </div>
 
@@ -689,7 +689,9 @@ const questions = [
 
 
 // ── Anonymous aggregate analytics (page view / start / completion) ──────────
-// Sends only an event type and a random one-time id to our own /api/laado-event relay.
+// Sends only an event type and a random one-time id to our own relay (a small Vercel project that holds the secret).
+// IMPORTANT: set RELAY_URL to your relay project's address (Vercel > relay project > Domains).
+const RELAY_URL = 'https://predicare-relay.vercel.app/api/laado-event';
 // No cookies, no storage, no answers, no identifiers. Skipped if the browser sends DNT or GPC.
 const track = (function(){
   const off = navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true;
@@ -699,8 +701,9 @@ const track = (function(){
     if (off) return;
     try {
       const body = JSON.stringify({ event_id: rid(), event_type: type });
-      if (navigator.sendBeacon && navigator.sendBeacon('/api/laado-event', new Blob([body], {type:'application/json'}))) return;
-      fetch('/api/laado-event', { method:'POST', headers:{'Content-Type':'application/json'}, body, keepalive:true }).catch(()=>{});
+      // text/plain keeps this a "simple" cross-site request, so no CORS preflight is needed.
+      if (navigator.sendBeacon && navigator.sendBeacon(RELAY_URL, new Blob([body], {type:'text/plain;charset=UTF-8'}))) return;
+      fetch(RELAY_URL, { method:'POST', headers:{'Content-Type':'text/plain;charset=UTF-8'}, body, keepalive:true }).catch(()=>{});
     } catch(e) {}
   };
 })();
